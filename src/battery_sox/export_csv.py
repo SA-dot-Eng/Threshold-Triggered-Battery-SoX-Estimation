@@ -61,7 +61,7 @@ def matlab_datevec_to_datetime(datevec: list[float]) -> datetime:
 
 
 def build_tables() -> dict[str, pd.DataFrame]:
-    """Dcitionary mapping - each table to its dataframe.
+    """Dictionary mapping - each table to its dataframe.
 
     returns
     -------
@@ -126,6 +126,25 @@ def build_tables() -> dict[str, pd.DataFrame]:
     }
 
 
+def save_tables(tables: dict[str, pd.DataFrame]) -> None:
+    """Save tables to a csv file in data/processed/
+
+    Parameters
+    ----------
+    dict[str, pd.DataFrame]
+    Table name mapped to its dataframe, as returned by build_tables()."""
+
+    PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
+
+    for name, df in tables.items():
+        csv_path = PROCESSED_DIR / f"{name}.csv"
+        df.to_csv(csv_path, index=False, na_rep="\\N")
+        print(f"saved {name}.csv ({len(df)} rows)")
+
+
+if __name__ == "__main__":
+    tables = build_tables()
+    save_tables(tables)
 
 
 
