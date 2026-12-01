@@ -138,7 +138,7 @@ def save_tables(tables: dict[str, pd.DataFrame]) -> None:
 
     for name, df in tables.items():
         csv_path = PROCESSED_DIR / f"{name}.csv"
-        df.to_csv(csv_path, index=False, na_rep="\\N")
+        df.to_csv(csv_path, index=False, na_rep="\\N", lineterminator="\n")
         print(f"saved {name}.csv ({len(df)} rows)")
 
 
