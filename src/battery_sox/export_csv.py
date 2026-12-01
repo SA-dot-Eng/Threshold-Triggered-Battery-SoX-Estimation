@@ -70,6 +70,7 @@ def build_tables() -> dict[str, pd.DataFrame]:
     cell_rows = []
     cycle_rows = []
     sample_rows = []
+    impedance_rows = []
     cycle_id = 0
 
     for cell_id in CELL_IDS:                       # level 1 (4 spaces)
@@ -110,11 +111,20 @@ def build_tables() -> dict[str, pd.DataFrame]:
                         "temperature_c": float(temp),
                     })
 
+            if cycle["type"] == "impedance":
+                impedance_rows.append({
+                    "cycle_id": cycle_id,
+                    "re_ohm": float(cycle["data"]["Re"]),
+                    "rct_ohm": float(cycle["data"]["Rct"])
+                })
+
     return {                                       # level 1 (4), after both loops
         "cells": pd.DataFrame(cell_rows),
         "cycles": pd.DataFrame(cycle_rows),
         "discharge_samples": pd.DataFrame(sample_rows),
+        "impedance": pd.DataFrame(impedance_rows)
     }
+
 
 
 
