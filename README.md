@@ -107,6 +107,10 @@ pip install -r requirements.txt
 
 Python (pandas, SciPy, SQLAlchemy, matplotlib) · MySQL 8 · Git/GitHub · PyCharm. Planned: scikit-learn, PyTorch.
 
+## Development note
+
+This project was developed with AI assistance (Claude) for step-by-step guidance and code review. The design decisions, implementation and validation of the results are my own.
+
 ## Data citation
 
 B. Saha and K. Goebel (2007). "Battery Data Set", NASA Prognostics Data Repository, NASA Ames Research Center, Moffett Field, CA.
