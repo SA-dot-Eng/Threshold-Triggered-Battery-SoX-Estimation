@@ -2,7 +2,7 @@
 
 Battery state estimation (SoC, SoH, SoE and RUL) for 18650 lithium-ion cells from the NASA PCoE ageing dataset, built as an end-to-end pipeline: Python ETL, a MySQL data model with SQL label views, and machine-learning models in Python with a threshold-triggered correction step.
 
-> **Status:** work in progress. The data pipeline and all label views are complete; the modelling stage is next (see [Roadmap](#roadmap)).
+> **Status:** work in progress. The data pipeline, the label views and the threshold-triggered SoC model are complete; threshold tuning, tests and SoH/RUL estimation are next (see [Roadmap](#roadmap)).
 
 ![Capacity fade of the NASA PCoE cells](results/figures/capacity_fade.png)
 
@@ -57,6 +57,21 @@ End of life is reached at discharge 125 (B0005), 109 (B0006) and 97 (B0018). B00
 
 ![SoC and SoE during the first discharge of B0005](results/figures/soc_soe_one_discharge.png)
 
+## Results: SoC estimation
+
+A regression tree (depth 8) is trained on the first 10 discharges of each cell, using only voltage, current and temperature, and then frozen. As the cells age, its error grows. The threshold-triggered version keeps the same frozen tree and adds a small gradient-boosting corrector (50 trees, depth 3), which is refit on a single discharge only when that discharge's RMSE exceeds 2%.
+
+| Cell | Frozen baseline RMSE | Threshold-triggered RMSE | Error reduction | Refits / aged discharges |
+| --- | ---: | ---: | ---: | ---: |
+| B0005 | 10.14% | 1.26% | 87.57% | 14 / 158 |
+| B0006 | 18.20% | 1.67% | 90.82% | 43 / 158 |
+| B0007 | 4.70% | 1.18% | 74.89% | 9 / 158 |
+| B0018 | 7.60% | 1.49% | 80.39% | 21 / 122 |
+
+Mean RMSE over all discharges after the 10 training discharges. Each discharge's error is measured before any refit on it, so every value reflects data the model had not learned from. The number of refits follows how fast each cell ages: B0006, which fades most, needs 43; B0007, which fades least, needs 9.
+
+![B0005: frozen baseline vs threshold-triggered correction](results/figures/b0005_triggered_vs_baseline.png)
+
 ## Getting started
 
 Requirements: Python 3.12+, MySQL 8, Git.
@@ -96,16 +111,18 @@ pip install -r requirements.txt
 - [x] Relational MySQL schema and bulk load with checks
 - [x] SQL label views: SoH, RUL, SoC and SoE
 - [x] Python–MySQL connection and first label plots
-- [ ] Feature set and train/test split by cell
-- [ ] Baseline SoC model (scikit-learn regression tree, trained on fresh cycles and frozen)
-- [ ] Threshold-triggered gradient-boosting residual corrector
+- [x] Time-based train/test split (first 10 discharges vs later ones)
+- [x] Frozen baseline SoC model (scikit-learn regression tree)
+- [x] Threshold-triggered gradient-boosting residual corrector for SoC
+- [ ] Threshold sensitivity study (accuracy vs number of refits)
+- [ ] Move the model code from notebooks into `src/` with unit tests
 - [ ] SoH and RUL estimation
 - [ ] PyTorch LSTM baseline for comparison
-- [ ] Unit tests and GitHub Actions
+- [ ] GitHub Actions to run the tests automatically
 
 ## Tools
 
-Python (pandas, SciPy, SQLAlchemy, matplotlib) · MySQL 8 · Git/GitHub · PyCharm. Planned: scikit-learn, PyTorch.
+Python (pandas, SciPy, scikit-learn, SQLAlchemy, matplotlib) · MySQL 8 · Git/GitHub · PyCharm. Planned: PyTorch.
 
 ## Development note
 
