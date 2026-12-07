@@ -2,7 +2,7 @@
 
 Battery state estimation (SoC, SoH, SoE and RUL) for 18650 lithium-ion cells from the NASA PCoE ageing dataset, built as an end-to-end pipeline: Python ETL, a MySQL data model with SQL label views, and machine-learning models in Python with a threshold-triggered correction step.
 
-> **Status:** work in progress. The data pipeline, the label views and the threshold-triggered SoC model are complete; threshold tuning, tests and SoH/RUL estimation are next (see [Roadmap](#roadmap)).
+> **Status:** work in progress. The data pipeline, the label views, the threshold-triggered SoC model and its threshold study are complete; packaging the model code with unit tests and SoH/RUL estimation are next (see [Roadmap](#roadmap)).
 
 ![Capacity fade of the NASA PCoE cells](results/figures/capacity_fade.png)
 
@@ -27,7 +27,8 @@ NASA .mat files ──► Python ETL ──► CSV ──► MySQL tables ──
 | Remaining useful life | End of life per cell and RUL per discharge cycle | `sql/04_rul.sql` |
 | State of charge and energy | Coulomb counting per sample | `sql/05_soc_soe.sql` |
 | Python access | Database connection read from a local `.env` file | `src/battery_sox/db.py` |
-| Exploration | Data structure and label plots | `notebooks/` |
+| Exploration | Data structure and label plots | `notebooks/01_*`, `notebooks/02_*` |
+| SoC modelling | Frozen baseline tree, threshold-triggered correction and threshold study | `notebooks/03_baseline_soc.ipynb` |
 
 ## Dataset
 
@@ -72,6 +73,18 @@ Mean RMSE over all discharges after the 10 training discharges. Each discharge's
 
 ![B0005: frozen baseline vs threshold-triggered correction](results/figures/b0005_triggered_vs_baseline.png)
 
+**Choosing the threshold.** Sweeping it from 1% to 10% shows the trade-off between accuracy and computation. Lowering it from 2% to 1% triples the refits (87 to 268) for only 0.26 percentage points lower error, while even a 10% threshold (6 refits in total) cuts the frozen baseline's mean error from 10.31% to 4.16%. 2% sits at the knee of the curve.
+
+| Threshold | Mean RMSE (aged discharges) | Refits (all cells) |
+| ---: | ---: | ---: |
+| 1% | 1.13% | 268 |
+| 2% | 1.39% | 87 |
+| 3% | 1.79% | 32 |
+| 5% | 2.41% | 16 |
+| 10% | 4.16% | 6 |
+
+![Threshold trade-off](results/figures/threshold_tradeoff.png)
+
 ## Getting started
 
 Requirements: Python 3.12+, MySQL 8, Git.
@@ -97,7 +110,7 @@ pip install -r requirements.txt
 ├── data/
 │   ├── raw/              NASA .mat files (not committed)
 │   └── processed/        generated CSV files (not committed)
-├── notebooks/            exploration and label plots
+├── notebooks/            exploration, label plots and SoC models
 ├── results/figures/      figures used in this README
 ├── sql/                  database setup, schema, load and label views (run in order)
 ├── src/battery_sox/      Python package: ETL and database access
@@ -114,7 +127,7 @@ pip install -r requirements.txt
 - [x] Time-based train/test split (first 10 discharges vs later ones)
 - [x] Frozen baseline SoC model (scikit-learn regression tree)
 - [x] Threshold-triggered gradient-boosting residual corrector for SoC
-- [ ] Threshold sensitivity study (accuracy vs number of refits)
+- [x] Threshold sensitivity study (accuracy vs number of refits)
 - [ ] Move the model code from notebooks into `src/` with unit tests
 - [ ] SoH and RUL estimation
 - [ ] PyTorch LSTM baseline for comparison
