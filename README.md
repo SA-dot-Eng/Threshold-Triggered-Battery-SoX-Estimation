@@ -4,7 +4,7 @@
 
 Battery state estimation (SoC, SoH, SoE and RUL) for 18650 lithium-ion cells from the NASA PCoE ageing dataset, built as an end-to-end pipeline: Python ETL, a MySQL data model with SQL label views, and machine-learning models in Python with a threshold-triggered correction step.
 
-> **Status:** work in progress. The data pipeline, the label views, the threshold-triggered SoC model, its threshold study, unit tests with GitHub Actions, and SoH and RUL estimation are complete; a PyTorch LSTM baseline is next (see [Roadmap](#roadmap)).
+> **Status:** all items on the [Roadmap](#roadmap) are complete: the data pipeline, the label views, the threshold-triggered SoC model and its threshold study, SoH and RUL estimation, a PyTorch LSTM comparison, and unit tests run by GitHub Actions.
 
 ![Capacity fade of the NASA PCoE cells](results/figures/capacity_fade.png)
 
@@ -31,6 +31,7 @@ NASA .mat files ──► Python ETL ──► CSV ──► MySQL tables ──
 | Python access | Database connection read from a local `.env` file | `src/battery_sox/db.py` |
 | Exploration | Data structure and label plots | `notebooks/01_*`, `notebooks/02_*` |
 | SoC modelling | Frozen baseline tree, threshold-triggered correction and threshold study | `notebooks/03_baseline_soc.ipynb` |
+| LSTM comparison | PyTorch LSTM SoC baseline trained on the same split | `notebooks/05_lstm_soc.ipynb` |
 | SoH and RUL | Health indicators, leave-one-cell-out SoH model with threshold-triggered recalibration, RUL forecasting | `notebooks/04_soh_rul.ipynb` |
 | Model code | Frozen baseline and threshold-triggered correction as reusable functions | `src/battery_sox/model.py` |
 | Tests | Unit tests on synthetic data, run with `pytest` locally and by GitHub Actions on every push | `tests/test_model.py`, `.github/workflows/tests.yml` |
@@ -90,6 +91,17 @@ Mean RMSE over all discharges after the 10 training discharges. Each discharge's
 
 ![Threshold trade-off](results/figures/threshold_tradeoff.png)
 
+**Is a bigger model enough?** To test whether the drift is just a weakness of the small tree, a PyTorch LSTM (32 hidden units, 4,769 parameters) was trained on the same first 10 discharges. Instead of a single sample it reads the last 10 samples (voltage, current and temperature, standardised with training statistics only). Its pooled test RMSE is 11.84%, compared with 14.08% for the frozen tree (training RMSE 0.88% vs 0.85%).
+
+| Cell | Frozen tree | Frozen LSTM | Threshold-triggered tree |
+| --- | ---: | ---: | ---: |
+| B0005 | 10.14% | 7.52% | 1.26% |
+| B0006 | 18.20% | 15.85% | 1.67% |
+| B0007 | 4.70% | 4.75% | 1.18% |
+| B0018 | 7.60% | 7.10% | 1.49% |
+
+Mean per-discharge RMSE over the aged discharges, as above. The LSTM reduces the frozen tree's error by up to 26% (B0005) and performs about the same on B0007, but it still drifts as the cells age. The threshold-triggered tree is about 4 to 9.5 times more accurate than the LSTM on every cell: adapting to ageing matters more than a more complex model.
+
 ## Results: SoH and RUL estimation
 
 **SoH from the first 10 minutes of a discharge.** Three health indicators are taken from the start of each discharge: the time until the voltage falls to 3.8 V, the voltage after 300 s, and the temperature rise over the first 600 s. Their correlation with SoH is 0.92, 0.86 and −0.54. The first two carry largely the same information (correlation 0.96 with each other), while the temperature rise adds an independent clue. A linear regression maps them to SoH and is tested **leave-one-cell-out**: trained on three cells and tested on the fourth, which it has never seen.
@@ -148,7 +160,7 @@ pip install -r requirements.txt
 ├── data/
 │   ├── raw/              NASA .mat files (not committed)
 │   └── processed/        generated CSV files (not committed)
-├── notebooks/            exploration, label plots, SoC, SoH and RUL models
+├── notebooks/            exploration, label plots, SoC (tree and LSTM), SoH and RUL models
 ├── results/figures/      figures used in this README
 ├── sql/                  database setup, schema, load and label views (run in order)
 ├── src/battery_sox/      Python package: ETL, database access and SoC models
@@ -170,12 +182,12 @@ pip install -r requirements.txt
 - [x] Threshold sensitivity study (accuracy vs number of refits)
 - [x] Move the model code from notebooks into `src/` with unit tests
 - [x] SoH and RUL estimation (health indicators, leave-one-cell-out, threshold-triggered recalibration)
-- [ ] PyTorch LSTM baseline for comparison
+- [x] PyTorch LSTM baseline for comparison
 - [x] GitHub Actions to run the tests automatically
 
 ## Tools
 
-Python (pandas, SciPy, scikit-learn, SQLAlchemy, matplotlib, pytest) · MySQL 8 · Git/GitHub · PyCharm. Planned: PyTorch.
+Python (pandas, NumPy, SciPy, scikit-learn, PyTorch, SQLAlchemy, matplotlib, pytest) · MySQL 8 · Git/GitHub · GitHub Actions · PyCharm.
 
 ## Development note
 
