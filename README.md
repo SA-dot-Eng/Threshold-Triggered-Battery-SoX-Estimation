@@ -2,7 +2,7 @@
 
 Battery state estimation (SoC, SoH, SoE and RUL) for 18650 lithium-ion cells from the NASA PCoE ageing dataset, built as an end-to-end pipeline: Python ETL, a MySQL data model with SQL label views, and machine-learning models in Python with a threshold-triggered correction step.
 
-> **Status:** work in progress. The data pipeline, the label views, the threshold-triggered SoC model and its threshold study are complete; packaging the model code with unit tests and SoH/RUL estimation are next (see [Roadmap](#roadmap)).
+> **Status:** work in progress. The data pipeline, the label views, the threshold-triggered SoC model, its threshold study and its unit tests are complete; automated testing with GitHub Actions and SoH/RUL estimation are next (see [Roadmap](#roadmap)).
 
 ![Capacity fade of the NASA PCoE cells](results/figures/capacity_fade.png)
 
@@ -29,6 +29,8 @@ NASA .mat files ──► Python ETL ──► CSV ──► MySQL tables ──
 | Python access | Database connection read from a local `.env` file | `src/battery_sox/db.py` |
 | Exploration | Data structure and label plots | `notebooks/01_*`, `notebooks/02_*` |
 | SoC modelling | Frozen baseline tree, threshold-triggered correction and threshold study | `notebooks/03_baseline_soc.ipynb` |
+| Model code | Frozen baseline and threshold-triggered correction as reusable functions | `src/battery_sox/model.py` |
+| Tests | Unit tests on synthetic data (run with `pytest`) | `tests/test_model.py` |
 
 ## Dataset
 
@@ -103,6 +105,7 @@ pip install -r requirements.txt
 4. **Export:** `python src/battery_sox/export_csv.py` writes the four CSV files to `data/processed/`.
 5. **Load and labels:** run `sql/02_load_data.sql` (edit the file paths at the top to match your clone), then `03`, `04` and `05`.
 6. **Check:** `python src/battery_sox/db.py` prints the first rows of the `capacity_fade` view.
+7. **Tests:** `pytest` runs the unit tests (no database needed).
 
 ## Project structure
 
@@ -113,8 +116,10 @@ pip install -r requirements.txt
 ├── notebooks/            exploration, label plots and SoC models
 ├── results/figures/      figures used in this README
 ├── sql/                  database setup, schema, load and label views (run in order)
-├── src/battery_sox/      Python package: ETL and database access
+├── src/battery_sox/      Python package: ETL, database access and SoC models
+├── tests/                unit tests (pytest)
 ├── .env.example          template for local database settings
+├── pyproject.toml        project and pytest settings
 └── requirements.txt
 ```
 
@@ -128,14 +133,14 @@ pip install -r requirements.txt
 - [x] Frozen baseline SoC model (scikit-learn regression tree)
 - [x] Threshold-triggered gradient-boosting residual corrector for SoC
 - [x] Threshold sensitivity study (accuracy vs number of refits)
-- [ ] Move the model code from notebooks into `src/` with unit tests
+- [x] Move the model code from notebooks into `src/` with unit tests
 - [ ] SoH and RUL estimation
 - [ ] PyTorch LSTM baseline for comparison
 - [ ] GitHub Actions to run the tests automatically
 
 ## Tools
 
-Python (pandas, SciPy, scikit-learn, SQLAlchemy, matplotlib) · MySQL 8 · Git/GitHub · PyCharm. Planned: PyTorch.
+Python (pandas, SciPy, scikit-learn, SQLAlchemy, matplotlib, pytest) · MySQL 8 · Git/GitHub · PyCharm. Planned: PyTorch.
 
 ## Development note
 
