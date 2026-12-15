@@ -1,8 +1,10 @@
 # Threshold-Triggered Battery SoX Estimation
 
+[![tests](https://github.com/SA-dot-Eng/Threshold-Triggered-Battery-SoX-Estimation/actions/workflows/tests.yml/badge.svg)](https://github.com/SA-dot-Eng/Threshold-Triggered-Battery-SoX-Estimation/actions/workflows/tests.yml)
+
 Battery state estimation (SoC, SoH, SoE and RUL) for 18650 lithium-ion cells from the NASA PCoE ageing dataset, built as an end-to-end pipeline: Python ETL, a MySQL data model with SQL label views, and machine-learning models in Python with a threshold-triggered correction step.
 
-> **Status:** work in progress. The data pipeline, the label views, the threshold-triggered SoC model, its threshold study and its unit tests are complete; automated testing with GitHub Actions and SoH/RUL estimation are next (see [Roadmap](#roadmap)).
+> **Status:** work in progress. The data pipeline, the label views, the threshold-triggered SoC model, its threshold study, its unit tests and automated testing with GitHub Actions are complete; SoH/RUL estimation and a PyTorch LSTM baseline are next (see [Roadmap](#roadmap)).
 
 ![Capacity fade of the NASA PCoE cells](results/figures/capacity_fade.png)
 
@@ -30,7 +32,7 @@ NASA .mat files ──► Python ETL ──► CSV ──► MySQL tables ──
 | Exploration | Data structure and label plots | `notebooks/01_*`, `notebooks/02_*` |
 | SoC modelling | Frozen baseline tree, threshold-triggered correction and threshold study | `notebooks/03_baseline_soc.ipynb` |
 | Model code | Frozen baseline and threshold-triggered correction as reusable functions | `src/battery_sox/model.py` |
-| Tests | Unit tests on synthetic data (run with `pytest`) | `tests/test_model.py` |
+| Tests | Unit tests on synthetic data, run with `pytest` locally and by GitHub Actions on every push | `tests/test_model.py`, `.github/workflows/tests.yml` |
 
 ## Dataset
 
@@ -136,7 +138,7 @@ pip install -r requirements.txt
 - [x] Move the model code from notebooks into `src/` with unit tests
 - [ ] SoH and RUL estimation
 - [ ] PyTorch LSTM baseline for comparison
-- [ ] GitHub Actions to run the tests automatically
+- [x] GitHub Actions to run the tests automatically
 
 ## Tools
 
