@@ -4,7 +4,7 @@
 
 Battery state estimation (SoC, SoH, SoE and RUL) for 18650 lithium-ion cells from the NASA PCoE ageing dataset, built as an end-to-end pipeline: Python ETL, a MySQL data model with SQL label views, and machine-learning models in Python with a threshold-triggered correction step.
 
-> **Status:** work in progress. The data pipeline, the label views, the threshold-triggered SoC model, its threshold study, its unit tests and automated testing with GitHub Actions are complete; SoH/RUL estimation and a PyTorch LSTM baseline are next (see [Roadmap](#roadmap)).
+> **Status:** work in progress. The data pipeline, the label views, the threshold-triggered SoC model, its threshold study, unit tests with GitHub Actions, and SoH and RUL estimation are complete; a PyTorch LSTM baseline is next (see [Roadmap](#roadmap)).
 
 ![Capacity fade of the NASA PCoE cells](results/figures/capacity_fade.png)
 
@@ -31,6 +31,7 @@ NASA .mat files ──► Python ETL ──► CSV ──► MySQL tables ──
 | Python access | Database connection read from a local `.env` file | `src/battery_sox/db.py` |
 | Exploration | Data structure and label plots | `notebooks/01_*`, `notebooks/02_*` |
 | SoC modelling | Frozen baseline tree, threshold-triggered correction and threshold study | `notebooks/03_baseline_soc.ipynb` |
+| SoH and RUL | Health indicators, leave-one-cell-out SoH model with threshold-triggered recalibration, RUL forecasting | `notebooks/04_soh_rul.ipynb` |
 | Model code | Frozen baseline and threshold-triggered correction as reusable functions | `src/battery_sox/model.py` |
 | Tests | Unit tests on synthetic data, run with `pytest` locally and by GitHub Actions on every push | `tests/test_model.py`, `.github/workflows/tests.yml` |
 
@@ -89,6 +90,38 @@ Mean RMSE over all discharges after the 10 training discharges. Each discharge's
 
 ![Threshold trade-off](results/figures/threshold_tradeoff.png)
 
+## Results: SoH and RUL estimation
+
+**SoH from the first 10 minutes of a discharge.** Three health indicators are taken from the start of each discharge: the time until the voltage falls to 3.8 V, the voltage after 300 s, and the temperature rise over the first 600 s. Their correlation with SoH is 0.92, 0.86 and −0.54. The first two carry largely the same information (correlation 0.96 with each other), while the temperature rise adds an independent clue. A linear regression maps them to SoH and is tested **leave-one-cell-out**: trained on three cells and tested on the fourth, which it has never seen.
+
+On top of the model, the same threshold-triggered idea is applied as a simple offset: whenever a reference SoH (from a full discharge) shows an error above 2 percentage points, the difference is stored and added to later estimates.
+
+| Cell | Linear model RMSE | With threshold-triggered recalibration | Recalibrations |
+| --- | ---: | ---: | ---: |
+| B0005 | 1.36% | 1.12% | 9 / 168 |
+| B0006 | 6.33% | 1.82% | 26 / 168 |
+| B0007 | 1.53% | 1.30% | 12 / 168 |
+| B0018 | 6.52% | 1.59% | 19 / 132 |
+
+B0005 and B0007 age like the training cells and are estimated well by the model alone. B0006 (fastest ageing) and B0018 (its own capacity pattern) fall outside what the other cells show; the recalibration brings their error down from over 6% to under 2%.
+
+![SoH estimation](results/figures/soh_estimation.png)
+
+**RUL forecasting.** The remaining discharges until 70% SoH are forecast from discharge 30 onwards for the three cells that reach end of life (B0007 never does). Two methods are compared, both using only past data:
+
+- **Straight-line trend:** a line fitted through the cell's own SoH history, extended to 70%.
+- **Learned from the other cells:** a linear regression from the smoothed SoH (mean of the last 10 estimates) to RUL, trained on the other cells (leave-one-cell-out).
+
+| Cell | Trend, mean error (all) | Learned, mean error (all) | Trend, last 30 discharges | Learned, last 30 discharges |
+| --- | ---: | ---: | ---: | ---: |
+| B0005 | 105.8 | 8.7 | 4.4 | 2.7 |
+| B0006 | 11.0 | 9.8 | 11.8 | 6.3 |
+| B0018 | 8.1 | 5.0 | 4.2 | 4.1 |
+
+Mean absolute error in discharges. Early in life a cell's SoH is almost flat, so the straight-line trend divides by a near-zero slope and forecasts hundreds of discharges too many (B0005). Learning the relationship between health and remaining life from other cells avoids this and improves every cell. With only two training cells per test, these results are indicative; more cells would strengthen them.
+
+![RUL forecast](results/figures/rul_forecast.png)
+
 ## Getting started
 
 Requirements: Python 3.12+, MySQL 8, Git.
@@ -115,7 +148,7 @@ pip install -r requirements.txt
 ├── data/
 │   ├── raw/              NASA .mat files (not committed)
 │   └── processed/        generated CSV files (not committed)
-├── notebooks/            exploration, label plots and SoC models
+├── notebooks/            exploration, label plots, SoC, SoH and RUL models
 ├── results/figures/      figures used in this README
 ├── sql/                  database setup, schema, load and label views (run in order)
 ├── src/battery_sox/      Python package: ETL, database access and SoC models
@@ -136,7 +169,7 @@ pip install -r requirements.txt
 - [x] Threshold-triggered gradient-boosting residual corrector for SoC
 - [x] Threshold sensitivity study (accuracy vs number of refits)
 - [x] Move the model code from notebooks into `src/` with unit tests
-- [ ] SoH and RUL estimation
+- [x] SoH and RUL estimation (health indicators, leave-one-cell-out, threshold-triggered recalibration)
 - [ ] PyTorch LSTM baseline for comparison
 - [x] GitHub Actions to run the tests automatically
 
